@@ -72,7 +72,8 @@ jobs:
           fi
           git commit -m "Registry: $ACTION $ID (#$NUMBER)"
           git push --force origin "$branch"
-          if pr=$(gh pr view "$branch" --repo "$GITHUB_REPOSITORY" --json url --jq .url 2>/dev/null); then
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json url --jq '.[0].url // ""')
+          if [ -n "$pr" ]; then
             echo "Updated $pr"
           else
             pr=$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$branch" --base main \
