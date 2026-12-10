@@ -20,8 +20,8 @@ jobs:
     if: contains(github.event.issue.labels.*.name, 'registry-request') && github.event.issue.state == 'open'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.13"
 
@@ -41,10 +41,12 @@ jobs:
 
       - name: Get xfc-bot token
         id: bot
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.XFC_BOT_APP_ID }}
+          client-id: ${{ vars.XFC_BOT_CLIENT_ID }}
           private-key: ${{ secrets.XFC_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
 
       - name: Open or update the pull request
         env:
