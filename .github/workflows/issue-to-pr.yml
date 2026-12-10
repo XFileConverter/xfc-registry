@@ -53,6 +53,7 @@ jobs:
       - name: Open or update the pull request
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
+          COMMENT_TOKEN: ${{ github.token }}  # comments use the workflow token (issues: write)
           BOT: ${{ steps.bot.outputs.app-slug }}
           ID: ${{ steps.entry.outputs.id }}
           ACTION: ${{ steps.entry.outputs.action }}
@@ -66,7 +67,7 @@ jobs:
           git switch -c "$branch"
           git add "modules/$ID.toml"
           if git diff --cached --quiet; then
-            gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "No change: \`modules/$ID.toml\` already matches this request."
+            GH_TOKEN="$COMMENT_TOKEN" gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "No change: \`modules/$ID.toml\` already matches this request."
             exit 0
           fi
           git commit -m "Registry: $ACTION $ID (#$NUMBER)"
@@ -77,5 +78,5 @@ jobs:
             pr=$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$branch" --base main \
               --title "Registry: $ACTION $ID" \
               --body "Requested by @$AUTHOR in #$NUMBER. Closes #$NUMBER.")
-            gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "Opened $pr. A maintainer will review it."
+            GH_TOKEN="$COMMENT_TOKEN" gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "Opened $pr. A maintainer will review it."
           fi
