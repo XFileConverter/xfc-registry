@@ -1,0 +1,8 @@
+id = "xfc.core"
+kind = "core"
+repo = "XFileConverter/xfc-core"
+description = "Core: format model, conversion planner, converter API, worker protocol"
+tags = ["core"]
+default = true
+platforms = ["linux", "macos", "windows"]
+maintainers = ["LTaranowicz"]

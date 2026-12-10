@@ -1,0 +1,8 @@
+id = "entry.cli"
+kind = "entrypoint"
+repo = "XFileConverter/xfc-cli"
+description = "Command-line interface (xfc convert, detect, formats, routes, config)"
+tags = ["cli"]
+default = true
+platforms = ["linux", "macos", "windows"]
+maintainers = ["LTaranowicz"]
