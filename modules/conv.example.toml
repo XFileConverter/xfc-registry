@@ -1,0 +1,8 @@
+id = "conv.example"
+kind = "converter"
+repo = "XFileConverter/xfc-conv-example"
+description = "Test entry for the registry bot, retry 2 (will be closed)"
+tags = ["test"]
+default = false
+platforms = ["linux", "macos", "windows"]
+maintainers = ["LTaranowicz"]
