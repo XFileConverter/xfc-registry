@@ -1,0 +1,8 @@
+id = "conv.pillow"
+kind = "converter"
+repo = "XFileConverter/xfc-conv-pillow"
+description = "Raster image conversions with Pillow: PNG, JPEG, WebP, GIF, BMP, TIFF"
+tags = []
+default = true
+platforms = ["linux", "macos", "windows"]
+maintainers = ["LTaranowicz"]
