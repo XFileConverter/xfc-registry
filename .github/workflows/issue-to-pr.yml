@@ -1,0 +1,77 @@
+# Turns a "Register or update a module" issue into a pull request that changes modules/<id>.toml.
+# The PR is opened by the org's xfc-bot app (so that the Validate workflow runs on it);
+# a maintainer reviews and merges it. Editing the issue updates the PR.
+name: Registry request
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: registry-request-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  pull-request:
+    if: contains(github.event.issue.labels.*.name, 'registry-request') && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+
+      - name: Create entry from the issue
+        id: entry
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}   # untrusted: passed via env, never inlined
+          AUTHOR: ${{ github.event.issue.user.login }}
+        run: uv run --no-project python scripts/registry.py from-issue --author "$AUTHOR" --message-file "$RUNNER_TEMP/error.md"
+
+      - name: Report problems on the issue
+        if: failure() && steps.entry.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/error.md"
+
+      - name: Get xfc-bot token
+        id: bot
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.XFC_BOT_APP_ID }}
+          private-key: ${{ secrets.XFC_BOT_PRIVATE_KEY }}
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          BOT: ${{ steps.bot.outputs.app-slug }}
+          ID: ${{ steps.entry.outputs.id }}
+          ACTION: ${{ steps.entry.outputs.action }}
+          NUMBER: ${{ github.event.issue.number }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          branch="registry/$ID"
+          git config user.name "$BOT[bot]"
+          git config user.email "$BOT[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY"
+          git switch -c "$branch"
+          git add "modules/$ID.toml"
+          if git diff --cached --quiet; then
+            gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "No change: \`modules/$ID.toml\` already matches this request."
+            exit 0
+          fi
+          git commit -m "Registry: $ACTION $ID (#$NUMBER)"
+          git push --force origin "$branch"
+          if pr=$(gh pr view "$branch" --repo "$GITHUB_REPOSITORY" --json url --jq .url 2>/dev/null); then
+            echo "Updated $pr"
+          else
+            pr=$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$branch" --base main \
+              --title "Registry: $ACTION $ID" \
+              --body "Requested by @$AUTHOR in #$NUMBER. Closes #$NUMBER.")
+            gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "Opened $pr. A maintainer will review it."
+          fi

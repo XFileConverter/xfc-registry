@@ -1,0 +1,27 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - name: Lint & test the registry tool
+        run: |
+          uvx ruff check --output-format=github .
+          uvx ruff format --check .
+          uv run --no-project --with pytest pytest scripts/tests -q
+      - name: Validate entries (incl. repositories and releases)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --no-project python scripts/registry.py validate --online

@@ -1,0 +1,68 @@
+name: Register or update a module
+description: Add a module to the XFileConverter registry, or change its entry.
+title: "Registry: "
+labels: [registry-request]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submitting this form opens a pull request that adds or updates `modules/<id>.toml`.
+        The module repository must be public, follow the
+        [module template](https://github.com/XFileConverter/xfc-module-template) and ideally
+        already have a release. Edit this issue to change the pull request.
+  - type: input
+    id: id
+    attributes:
+      label: Module id
+      description: "As in the module's `[tool.xfc] id`, e.g. `conv.pillow`, `fmt.raster`, `entry.cli`."
+      placeholder: conv.example
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [converter, format, entrypoint, library, core, manager]
+    validations:
+      required: true
+  - type: input
+    id: repo
+    attributes:
+      label: Repository
+      description: "`owner/name` or the GitHub URL."
+      placeholder: XFileConverter/xfc-conv-example
+    validations:
+      required: true
+  - type: input
+    id: description
+    attributes:
+      label: Description
+      description: One line, shown in the registry and in `xfc modules search`.
+    validations:
+      required: true
+  - type: input
+    id: tags
+    attributes:
+      label: Tags
+      description: Comma-separated, lowercase.
+      placeholder: image, raster
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: Platforms
+      options:
+        - label: linux
+        - label: macos
+        - label: windows
+  - type: dropdown
+    id: default
+    attributes:
+      label: Install by default
+      description: Should new installations get this module automatically?
+      options: ["No", "Yes"]
+      default: 0
+  - type: input
+    id: maintainers
+    attributes:
+      label: Maintainers
+      description: Comma-separated GitHub usernames. Leave empty to use yours.

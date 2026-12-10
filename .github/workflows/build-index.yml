@@ -1,0 +1,58 @@
+# Builds index.json from modules/*.toml + the modules' GitHub releases and publishes it,
+# together with the web viewer in site/, to GitHub Pages:
+#   https://xfileconverter.github.io/xfc-registry/index.json
+name: Build index
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 * * * *"          # hourly fallback
+  repository_dispatch:
+    types: [module-released]      # sent by the org's release-module workflow
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Fetch the currently published index (fallback data)
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: curl -fsSL "$BASE_URL/index.json" -o previous.json || echo "no previous index"
+      - name: Build index.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+          uv run --no-project python scripts/registry.py build-index --out _site/index.json --previous previous.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

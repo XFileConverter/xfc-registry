@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>XFileConverter registry</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>XFileConverter <span>registry</span></h1>
+    <p id="meta">Loading…</p>
+    <nav>
+      <button class="tab active" data-tab="modules">Modules</button>
+      <button class="tab" data-tab="route">Find a converter</button>
+      <button class="tab" data-tab="formats">Formats</button>
+      <a href="https://github.com/XFileConverter/xfc-registry/issues/new?template=register-module.yml">Register a module ↗</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tab-modules" class="panel">
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search id, description, tags…" aria-label="Search modules">
+        <select id="kind" aria-label="Filter by kind">
+          <option value="">All kinds</option>
+          <option>converter</option><option>format</option><option>entrypoint</option>
+          <option>library</option><option>core</option><option>manager</option>
+        </select>
+      </div>
+      <table>
+        <thead><tr><th>Module</th><th>Kind</th><th>Version</th><th>Description</th></tr></thead>
+        <tbody id="modules"></tbody>
+      </table>
+      <p id="empty" class="muted" hidden>No modules match.</p>
+    </section>
+
+    <section id="tab-route" class="panel" hidden>
+      <p class="muted">Type a file extension (<code>heic</code>) or a MIME type (<code>image/heic</code>).</p>
+      <div class="controls">
+        <input id="from" list="format-list" placeholder="From, e.g. heic" aria-label="From format">
+        <span class="arrow">→</span>
+        <input id="to" list="format-list" placeholder="To, e.g. webp" aria-label="To format">
+      </div>
+      <datalist id="format-list"></datalist>
+      <div id="route-result"></div>
+    </section>
+
+    <section id="tab-formats" class="panel" hidden>
+      <table>
+        <thead><tr><th>Format</th><th>Label</th><th>Extensions</th><th>Declared by</th></tr></thead>
+        <tbody id="formats"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
