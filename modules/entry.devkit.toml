@@ -1,0 +1,8 @@
+id = "entry.devkit"
+kind = "entrypoint"
+repo = "XFileConverter/xfc-devkit"
+description = "Developer kit: create, check, test, debug, publish and release XFileConverter modules"
+tags = ["development"]
+default = false
+platforms = ["linux", "macos", "windows"]
+maintainers = ["LTaranowicz"]
