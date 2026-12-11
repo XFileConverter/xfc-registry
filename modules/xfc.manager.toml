@@ -1,0 +1,8 @@
+id = "xfc.manager"
+kind = "manager"
+repo = "XFileConverter/xfc-manager"
+description = "Module manager and updater: registry client, installs, staged updates, rollback, uv environments"
+tags = ["manager"]
+default = true
+platforms = ["linux", "macos", "windows"]
+maintainers = ["LTaranowicz"]
