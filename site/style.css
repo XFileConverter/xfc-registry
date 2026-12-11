@@ -9,13 +9,14 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.45; }
-header, main { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
-header { padding-top: 28px; }
+body > header, main { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+main { padding-bottom: 20px; }
+body > header { padding-top: 28px; }
 h1 { margin: 0; font-size: 1.6rem; }
 h1 span { color: var(--muted); font-weight: 400; }
 #meta, .muted { color: var(--muted); font-size: .9rem; }
-nav { display: flex; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); margin-top: 12px; }
-nav a { margin-left: auto; color: var(--accent); text-decoration: none; font-size: .9rem; }
+body > header nav { display: flex; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); margin-top: 12px; }
+body > header nav a { margin-left: auto; color: var(--accent); text-decoration: none; font-size: .9rem; }
 .tab { border: 0; background: none; color: var(--muted); padding: 10px 12px; font: inherit; cursor: pointer;
        border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tab.active { color: var(--fg); border-bottom-color: var(--accent); }
@@ -43,3 +44,5 @@ code, .id { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; fo
          margin-bottom: 10px; }
 .route ol { margin: 6px 0 0; padding-left: 20px; }
 a { color: var(--accent); }
+body { min-height: 100vh; display: flex; flex-direction: column; }
+body > main { flex: 1; width: 100%; }
