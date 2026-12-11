@@ -1,6 +1,7 @@
 """XFileConverter module registry tool (standard library only).
 
-  registry.py validate [--online]        check modules/*.toml (and, online, the repos' releases)
+  registry.py validate [--online]        check modules/*.toml and runtime.toml (and, online, the
+                                         repos' releases)
   registry.py build-index --out FILE     build index.json from the entries + GitHub releases
   registry.py from-issue                 turn a "Register a module" issue form into modules/<id>.toml
 
@@ -25,6 +26,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 MODULES_DIR = ROOT / "modules"
+RUNTIME_FILE = ROOT / "runtime.toml"
+UV_REPO = "astral-sh/uv"
 INDEX_SCHEMA = 1
 RELEASES_PER_MODULE = 10
 API = "https://api.github.com"
@@ -44,6 +47,8 @@ ID_RE = re.compile(r"^(?:xfc|entry|conv|fmt|lib)\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
 REPO_RE = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
 USER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 TAG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+MINOR_RE = re.compile(r"^3\.\d+$")
 
 
 # --------------------------------------------------------------------------- entries
@@ -128,6 +133,34 @@ def check_all(entries: dict[str, dict[str, Any]], report: Report) -> None:
         seen[repo] = stem
 
 
+# --------------------------------------------------------------------------- runtime.toml
+
+
+def load_runtime(path: Path = RUNTIME_FILE) -> dict[str, Any]:
+    with path.open("rb") as f:
+        return tomllib.load(f)
+
+
+def check_runtime(runtime: dict[str, Any], report: Report) -> None:
+    """runtime.toml: [uv] version, [python] minor, optional [stub] repo + version."""
+    where = "runtime.toml"
+    unknown = set(runtime) - {"uv", "python", "stub"}
+    if unknown:
+        report.error(where, f"unknown sections: {', '.join(sorted(unknown))}")
+    uv = runtime.get("uv")
+    if not isinstance(uv, dict) or not VERSION_RE.match(str(uv.get("version", ""))):
+        report.error(where, '[uv] needs version = "X.Y.Z"')
+    py = runtime.get("python")
+    if not isinstance(py, dict) or not MINOR_RE.match(str(py.get("minor", ""))):
+        report.error(where, '[python] needs minor = "3.N"')
+    stub = runtime.get("stub")
+    if stub is not None:
+        if not isinstance(stub, dict) or not VERSION_RE.match(str(stub.get("version", ""))):
+            report.error(where, '[stub] needs version = "X.Y.Z"')
+        elif not REPO_RE.match(str(stub.get("repo", ""))):
+            report.error(where, '[stub] needs repo = "owner/name"')
+
+
 # --------------------------------------------------------------------------- GitHub
 
 
@@ -207,6 +240,53 @@ def fetch_releases(gh: GitHub, entry: dict[str, Any], log: list[str]) -> list[di
     return out
 
 
+def _release_assets(gh: GitHub, repo: str, tag: str, keep: Any) -> dict[str, Any]:
+    """{name: {url, size, sha256}} of the assets of ``repo``'s release ``tag`` that ``keep``
+    accepts. The sha256 comes from GitHub's asset digest, else from a ``<name>.sha256`` asset."""
+    rel = gh.api(f"repos/{repo}/releases/tags/{tag}")
+    assets = {a["name"]: a for a in rel.get("assets", [])}
+    out = {}
+    for name, a in sorted(assets.items()):
+        if not keep(name):
+            continue
+        digest = str(a.get("digest") or "")
+        sha = digest.removeprefix("sha256:") if digest.startswith("sha256:") else None
+        if sha is None and f"{name}.sha256" in assets:
+            text = gh.download(assets[f"{name}.sha256"]["browser_download_url"]).decode()
+            sha = text.split()[0].lower() if text.split() else None
+        if not sha:
+            raise ValueError(f"{repo} {tag}: no sha256 for {name}")
+        out[name] = {"url": a["browser_download_url"], "size": a["size"], "sha256": sha}
+    if not out:
+        raise ValueError(f"{repo} {tag}: no matching assets")
+    return out
+
+
+def _uv_asset(name: str) -> bool:
+    return name.startswith("uv-") and name.endswith((".tar.gz", ".zip"))
+
+
+def _stub_asset(name: str) -> bool:
+    return name.startswith("xfc-launcher") and name.endswith(".exe")
+
+
+def build_runtime(runtime: dict[str, Any], gh: GitHub) -> dict[str, Any]:
+    """The index's ``runtime`` section: uv and stub downloads with checksums, the Python minor."""
+    uv_version = runtime["uv"]["version"]
+    out: dict[str, Any] = {
+        "uv": {"version": uv_version, "assets": _release_assets(gh, UV_REPO, uv_version, _uv_asset)},
+        "python": {"minor": runtime["python"]["minor"]},
+    }
+    stub = runtime.get("stub")
+    if stub:
+        out["stub"] = {
+            "version": stub["version"],
+            "repo": stub["repo"],
+            "assets": _release_assets(gh, stub["repo"], f"v{stub['version']}", _stub_asset),
+        }
+    return out
+
+
 # --------------------------------------------------------------------------- index
 
 
@@ -242,7 +322,10 @@ def build_catalog(modules: dict[str, dict[str, Any]]) -> tuple[dict[str, Any], l
 
 
 def build_index(
-    entries: dict[str, dict[str, Any]], gh: GitHub, previous: dict[str, Any] | None = None
+    entries: dict[str, dict[str, Any]],
+    gh: GitHub,
+    previous: dict[str, Any] | None = None,
+    runtime: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     log: list[str] = []
     prev_modules = (previous or {}).get("modules", {})
@@ -265,6 +348,14 @@ def build_index(
         "formats": formats,
         "conversions": conversions,
     }
+    if runtime is not None:
+        try:
+            index["runtime"] = build_runtime(runtime, gh)
+        except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
+            old = (previous or {}).get("runtime")
+            log.append(f"runtime: fetching releases failed ({e}); {'kept previous data' if old else 'no data'}")
+            if old:
+                index["runtime"] = old
     return index, log
 
 
@@ -329,7 +420,13 @@ def cmd_validate(args: argparse.Namespace) -> int:
     entries = load_entries()
     report = Report()
     check_all(entries, report)
+    runtime = load_runtime()
+    check_runtime(runtime, report)
     if args.online and not report.errors:
+        try:
+            build_runtime(runtime, GitHub(os.environ.get("GITHUB_TOKEN")))
+        except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
+            report.error("runtime.toml", f"releases not usable: {e}")
         gh = GitHub(os.environ.get("GITHUB_TOKEN"))
         for module_id, entry in entries.items():
             where = f"modules/{module_id}.toml"
@@ -365,7 +462,7 @@ def cmd_build_index(args: argparse.Namespace) -> int:
             previous = json.loads(args.previous.read_text(encoding="utf-8"))
         except ValueError:
             previous = None
-    index, log = build_index(load_entries(), GitHub(os.environ.get("GITHUB_TOKEN")), previous)
+    index, log = build_index(load_entries(), GitHub(os.environ.get("GITHUB_TOKEN")), previous, load_runtime())
     for line in log:
         print(f"warning: {line}")
     args.out.parent.mkdir(parents=True, exist_ok=True)

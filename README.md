@@ -35,6 +35,13 @@ maintainers = ["LTaranowicz"]
 The repository name must follow the convention for the kind (`conv.<name>` → `xfc-conv-<name>`, …).
 CI checks the entry, the repository and its releases.
 
+## Runtime components
+
+[`runtime.toml`](runtime.toml) names the uv version, the Python minor version and the Windows
+launcher (`xfc-launcher-stub`) version that every XFileConverter folder should use. The index
+publishes them, with their download URLs and sha256 checksums, under `"runtime"`, and
+`xfc modules update` brings folders up to them. To roll out a new uv, change the version here.
+
 ## Tooling
 
 ```sh

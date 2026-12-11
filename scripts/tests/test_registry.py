@@ -164,3 +164,82 @@ def test_build_index() -> None:
     assert index["conversions"] == [
         {"module": "conv.pillow", "version": "1.0.0", "from": ["image/png"], "to": ["xfc/raster"], "cost": 1}
     ]
+
+
+def test_check_runtime() -> None:
+    ok = {"uv": {"version": "0.13.14"}, "python": {"minor": "3.13"}}
+    report = registry.Report()
+    registry.check_runtime(ok, report)
+    assert not report.errors
+    report = registry.Report()
+    registry.check_runtime(
+        {"uv": {"version": "latest"}, "python": {"minor": "3"}, "stub": {"version": "1"}, "x": {}}, report
+    )
+    assert len(report.errors) == 4
+    report = registry.Report()
+    registry.check_runtime(registry.load_runtime(), report)  # the real file
+    assert not report.errors, report.errors
+
+
+class FakeReleases:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+
+    def api(self, path: str) -> Any:
+        if self.fail:
+            raise urllib.error.URLError("offline")
+        if path == "repos/astral-sh/uv/releases/tags/0.13.14":
+            return {
+                "assets": [
+                    {
+                        "name": "uv-x86_64-unknown-linux-gnu.tar.gz",
+                        "size": 3,
+                        "browser_download_url": "u1",
+                        "digest": "sha256:aa",
+                    },
+                    {"name": "uv-x86_64-pc-windows-msvc.zip", "size": 4, "browser_download_url": "u2"},
+                    {"name": "uv-x86_64-pc-windows-msvc.zip.sha256", "size": 1, "browser_download_url": "u2s"},
+                    {"name": "source.tar.gz", "size": 1, "browser_download_url": "s"},
+                ]
+            }
+        if path == "repos/XFileConverter/xfc-launcher-stub/releases/tags/v0.1.0":
+            return {
+                "assets": [
+                    {
+                        "name": "xfc-launcher-x86_64-pc-windows-msvc.exe",
+                        "size": 9,
+                        "browser_download_url": "e",
+                        "digest": "sha256:ee",
+                    }
+                ]
+            }
+        raise AssertionError(path)
+
+    def download(self, url: str) -> bytes:
+        assert url == "u2s"
+        return b"BB  uv-x86_64-pc-windows-msvc.zip\n"
+
+
+RUNTIME = {
+    "uv": {"version": "0.13.14"},
+    "python": {"minor": "3.13"},
+    "stub": {"repo": "XFileConverter/xfc-launcher-stub", "version": "0.1.0"},
+}
+
+
+def test_build_runtime() -> None:
+    rt = registry.build_runtime(RUNTIME, FakeReleases())  # type: ignore[arg-type]
+    assert rt["python"] == {"minor": "3.13"}
+    assert rt["uv"]["version"] == "0.13.14"
+    assert rt["uv"]["assets"] == {
+        "uv-x86_64-pc-windows-msvc.zip": {"url": "u2", "size": 4, "sha256": "bb"},
+        "uv-x86_64-unknown-linux-gnu.tar.gz": {"url": "u1", "size": 3, "sha256": "aa"},
+    }
+    assert rt["stub"]["assets"]["xfc-launcher-x86_64-pc-windows-msvc.exe"]["sha256"] == "ee"
+
+
+def test_build_index_keeps_previous_runtime() -> None:
+    previous = {"modules": {}, "runtime": {"uv": {"version": "0.1.0"}}}
+    index, log = registry.build_index({}, FakeReleases(fail=True), previous, RUNTIME)  # type: ignore[arg-type]
+    assert index["runtime"] == {"uv": {"version": "0.1.0"}}
+    assert any("runtime" in line for line in log)
