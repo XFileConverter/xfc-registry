@@ -3,6 +3,6 @@ kind = "format"
 repo = "XFileConverter/xfc-format-raster"
 description = "Internal raster image format (xfc/raster): pixel buffers plus image metadata"
 tags = ["image"]
-default = true
+default = false
 platforms = ["linux", "macos", "windows"]
 maintainers = ["LTaranowicz"]
