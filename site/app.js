@@ -68,7 +68,7 @@ function moduleDetails(id, mod) {
   const requires = Object.entries(xfc.requires || {}).map(([k, v]) => `${k} ${v}`).join(", ");
   const convs = (xfc.conversions || []).map((c) => `${c.from.join(", ")} → ${c.to.join(", ")}`);
   return el("dl", {},
-    el("dt", {}, "Install"), el("dd", {}, el("code", {}, `xfc modules install ${id}`)),
+    el("dt", {}, "Install"), el("dd", {}, el("code", {}, `xfc-cli modules install ${id}`)),
     el("dt", {}, "Repository"), el("dd", {}, el("a", { href: safeUrl(`https://github.com/${mod.repo}`) }, mod.repo)),
     el("dt", {}, "Platforms"), el("dd", {}, (mod.platforms || []).join(", ")),
     el("dt", {}, "Tags"), el("dd", {}, (mod.tags || []).join(", ") || "—"),
@@ -142,7 +142,7 @@ function renderRoute() {
   out.append(el("div", { class: "route" },
     el("strong", {}, `${from} → ${to}`), el("span", { class: "muted" }, ` · ${steps.length} step${steps.length > 1 ? "s" : ""}`),
     el("ol", {}, steps.map((s) => el("li", {}, `${s.from} → ${s.to} `, el("span", { class: "muted" }, "via "), el("span", { class: "id" }, s.module)))),
-    el("p", {}, "Install: ", el("code", {}, `xfc modules install ${modules.join(" ")}`))));
+    el("p", {}, "Install: ", el("code", {}, `xfc-cli modules install ${modules.join(" ")}`))));
 }
 
 // ---------------------------------------------------------------- formats tab

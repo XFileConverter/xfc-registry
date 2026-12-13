@@ -37,7 +37,7 @@ body:
     id: description
     attributes:
       label: Description
-      description: One line, shown in the registry and in `xfc modules search`.
+      description: One line, shown in the registry and in `xfc-cli modules search`.
     validations:
       required: true
   - type: input
