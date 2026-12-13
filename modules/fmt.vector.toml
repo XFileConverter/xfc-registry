@@ -1,0 +1,8 @@
+id = "fmt.vector"
+kind = "format"
+repo = "XFileConverter/xfc-format-vector"
+description = "Internal vector graphics format (xfc/vector): pages of normalized SVG"
+tags = ["image", "vector"]
+default = false
+platforms = ["linux", "macos", "windows"]
+maintainers = ["LTaranowicz"]
