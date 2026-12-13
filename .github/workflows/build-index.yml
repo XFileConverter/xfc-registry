@@ -1,6 +1,9 @@
 # Builds index.json from modules/*.toml + the modules' GitHub releases and publishes it,
 # together with the web viewer in site/, to GitHub Pages:
 #   https://xfileconverter.github.io/xfc-registry/index.json
+# Afterwards asks the org site (xfileconverter.github.io) to refresh its home page data and
+# /repos/ status, via the org's xfc-bot app (variable XFC_BOT_CLIENT_ID, secret
+# XFC_BOT_PRIVATE_KEY; skipped when not configured). The site also refreshes on a schedule.
 name: Build index
 
 on:
@@ -56,3 +59,24 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  refresh-site:
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: vars.XFC_BOT_CLIENT_ID != ''
+    continue-on-error: true  # the site also refreshes on its own schedule
+    steps:
+      - name: Get xfc-bot token
+        id: bot
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.XFC_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.XFC_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: xfileconverter.github.io
+          permission-contents: write  # repository_dispatch needs contents:write
+      - name: Ask the org site to refresh
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          SITE: ${{ github.repository_owner }}/xfileconverter.github.io
+        run: gh api "repos/$SITE/dispatches" -f event_type=status-refresh -f "client_payload[source]=$GITHUB_REPOSITORY"

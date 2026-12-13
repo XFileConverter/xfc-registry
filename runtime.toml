@@ -1,5 +1,5 @@
 # Runtime components of every XFileConverter folder (xfc-docs/design/distribution.md, P7).
-# The manager brings folders up to these versions with `xfc modules update`.
+# The manager brings folders up to these versions with `xfc-cli modules update`.
 
 [uv]                    # https://github.com/astral-sh/uv/releases
 version = "0.13.14"
@@ -9,4 +9,4 @@ minor = "3.13"
 
 [stub]                  # Windows launcher (xfc-cli.exe), https://github.com/XFileConverter/xfc-launcher-stub
 repo = "XFileConverter/xfc-launcher-stub"
-version = "0.1.0"
+version = "1.0.0"

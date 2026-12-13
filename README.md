@@ -40,7 +40,7 @@ CI checks the entry, the repository and its releases.
 [`runtime.toml`](runtime.toml) names the uv version, the Python minor version and the Windows
 launcher (`xfc-launcher-stub`) version that every XFileConverter folder should use. The index
 publishes them, with their download URLs and sha256 checksums, under `"runtime"`, and
-`xfc modules update` brings folders up to them. To roll out a new uv, change the version here.
+`xfc-cli modules update` brings folders up to them. To roll out a new uv, change the version here.
 
 ## Tooling
 

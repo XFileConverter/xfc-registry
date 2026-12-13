@@ -22,9 +22,30 @@ function safeUrl(url) {
   return typeof url === "string" && url.startsWith("https://") ? url : "#";
 }
 
+// MAJOR.MINOR.PATCH + optional a|b|rcN, as a sortable array; an unparsable version sorts first.
+function versionKey(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$/.exec(String(v));
+  if (!m) return [-1];
+  return [+m[1], +m[2], +m[3], { a: 0, b: 1, rc: 2 }[m[4]] ?? 3, +(m[5] || 0)];
+}
+
+function compareVersions(a, b) {
+  const x = versionKey(a), y = versionKey(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? -1) - (y[i] ?? -1);
+    if (d) return d;
+  }
+  return 0;
+}
+
+// Highest version, not the newest by date (a 0.1.x fix published after 0.2.0 must not win).
+function highest(rels) {
+  return rels.reduce((best, r) => (!best || compareVersions(r.version, best.version) > 0 ? r : best), undefined);
+}
+
 function latest(mod) {
   const rels = mod.releases || [];
-  return { stable: rels.find((r) => !r.prerelease), beta: rels.find((r) => r.prerelease) };
+  return { stable: highest(rels.filter((r) => !r.prerelease)), beta: highest(rels.filter((r) => r.prerelease)) };
 }
 
 // ---------------------------------------------------------------- modules tab
@@ -42,7 +63,7 @@ function renderModules() {
     const { stable, beta } = latest(mod);
     const version = el("td", {},
       stable ? stable.version : el("span", { class: "muted" }, "—"),
-      beta && (!stable || beta.published_at > stable.published_at) ? el("span", { class: "badge" }, `beta ${beta.version}`) : null);
+      beta && (!stable || compareVersions(beta.version, stable.version) > 0) ? el("span", { class: "badge" }, `beta ${beta.version}`) : null);
     const row = el("tr", { class: "module" },
       el("td", {}, el("span", { class: "id" }, id), mod.default ? el("span", { class: "badge" }, "default") : null),
       el("td", {}, mod.kind),
@@ -68,7 +89,7 @@ function moduleDetails(id, mod) {
   const requires = Object.entries(xfc.requires || {}).map(([k, v]) => `${k} ${v}`).join(", ");
   const convs = (xfc.conversions || []).map((c) => `${c.from.join(", ")} → ${c.to.join(", ")}`);
   return el("dl", {},
-    el("dt", {}, "Install"), el("dd", {}, el("code", {}, `xfc modules install ${id}`)),
+    el("dt", {}, "Install"), el("dd", {}, el("code", {}, `xfc-cli modules install ${id}`)),
     el("dt", {}, "Repository"), el("dd", {}, el("a", { href: safeUrl(`https://github.com/${mod.repo}`) }, mod.repo)),
     el("dt", {}, "Platforms"), el("dd", {}, (mod.platforms || []).join(", ")),
     el("dt", {}, "Tags"), el("dd", {}, (mod.tags || []).join(", ") || "—"),
@@ -89,14 +110,15 @@ function moduleDetails(id, mod) {
 function resolveFormat(text) {
   const t = text.trim().toLowerCase().replace(/^\./, "");
   if (!t) return null;
-  if (index.formats[t]) return t;
+  // own keys only: typing "constructor" or "__proto__" must not match Object.prototype
+  if (Object.hasOwn(index.formats, t)) return t;
   return Object.keys(index.formats).find((id) => (index.formats[id].extensions || []).includes(t)) || null;
 }
 
 // Dijkstra over formats; edges are module conversions. Internal formats (xfc/*) may only be
 // intermediate steps, exactly like the real planner.
 function findRoute(from, to) {
-  const edges = {};
+  const edges = Object.create(null);
   for (const c of index.conversions) {
     for (const a of c.from) for (const b of c.to) {
       if (a !== b) (edges[a] ||= []).push({ to: b, module: c.module, cost: c.cost || 1 });
@@ -133,6 +155,10 @@ function renderRoute() {
     out.append(el("p", { class: "muted" }, "Internal formats (xfc/…) can't be converted from or to directly."));
     return;
   }
+  if (from === to) {
+    out.append(el("p", {}, `${from} → ${to}: same format, nothing to convert.`));
+    return;
+  }
   const steps = findRoute(from, to);
   if (!steps) {
     out.append(el("p", {}, `No route from ${from} to ${to} with the registered modules.`));
@@ -142,7 +168,7 @@ function renderRoute() {
   out.append(el("div", { class: "route" },
     el("strong", {}, `${from} → ${to}`), el("span", { class: "muted" }, ` · ${steps.length} step${steps.length > 1 ? "s" : ""}`),
     el("ol", {}, steps.map((s) => el("li", {}, `${s.from} → ${s.to} `, el("span", { class: "muted" }, "via "), el("span", { class: "id" }, s.module)))),
-    el("p", {}, "Install: ", el("code", {}, `xfc modules install ${modules.join(" ")}`))));
+    el("p", {}, "Install: ", el("code", {}, `xfc-cli modules install ${modules.join(" ")}`))));
 }
 
 // ---------------------------------------------------------------- formats tab

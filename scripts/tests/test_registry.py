@@ -243,3 +243,20 @@ def test_build_index_keeps_previous_runtime() -> None:
     index, log = registry.build_index({}, FakeReleases(fail=True), previous, RUNTIME)  # type: ignore[arg-type]
     assert index["runtime"] == {"uv": {"version": "0.1.0"}}
     assert any("runtime" in line for line in log)
+
+
+def test_latest_release_by_version() -> None:
+    def rel(version: str, pre: bool = False) -> dict[str, Any]:
+        return {"version": version, "prerelease": pre, "manifest": {}}
+
+    # API order is by date: a 0.1.x fix published after 0.2.0 must not count as the latest
+    releases = [rel("0.3.0b1", True), rel("0.1.5"), rel("0.2.0"), rel("0.10.0a1", True)]
+    assert registry.latest_release(releases)["version"] == "0.2.0"
+    assert (
+        registry.latest_release([rel("0.2.0rc1", True), rel("0.2.0b2", True), rel("0.1.9a1", True)])["version"]
+        == "0.2.0rc1"
+    )
+    assert registry.latest_release([]) is None
+    assert registry.version_key("0.2.0") > registry.version_key("0.2.0rc1") > registry.version_key("0.2.0b3")
+    assert registry.version_key("0.10.0") > registry.version_key("0.9.9")
+    assert registry.version_key("junk") < registry.version_key("0.0.0a0")
