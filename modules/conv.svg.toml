@@ -1,0 +1,8 @@
+id = "conv.svg"
+kind = "converter"
+repo = "XFileConverter/xfc-conv-svg"
+description = "SVG, SVGZ and HTML (inline <svg>) to and from xfc/vector; standard library only"
+tags = ["image", "vector", "svg", "html"]
+default = false
+platforms = ["linux", "macos", "windows"]
+maintainers = ["LTaranowicz"]
