@@ -1,0 +1,8 @@
+id = "conv.raster-vector"
+kind = "converter"
+repo = "XFileConverter/xfc-conv-raster-vector"
+description = "A converter between raster (xfc/raster) and vector (xfc/vector) images."
+tags = []
+default = false
+platforms = ["linux", "macos", "windows"]
+maintainers = ["LTaranowicz"]
