@@ -48,6 +48,7 @@ REPO_RE = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
 USER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 TAG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+RELEASE_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$")
 MINOR_RE = re.compile(r"^3\.\d+$")
 
 
@@ -290,14 +291,33 @@ def build_runtime(runtime: dict[str, Any], gh: GitHub) -> dict[str, Any]:
 # --------------------------------------------------------------------------- index
 
 
+def version_key(version: Any) -> tuple[int, ...]:
+    """Sort key of a module version (``MAJOR.MINOR.PATCH`` + optional ``a|b|rcN``): a pre-release
+    sorts before its final release; an unparsable version sorts before everything."""
+    m = RELEASE_VERSION_RE.match(str(version))
+    if not m:
+        return (-1,)
+    major, minor, patch, pre, num = m.groups()
+    rank = {"a": 0, "b": 1, "rc": 2, None: 3}[pre]
+    return (int(major), int(minor), int(patch), rank, int(num or 0))
+
+
+def latest_release(releases: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The highest stable release, else the highest pre-release (not the newest by date: a
+    0.1.x fix published after 0.2.0 must not win)."""
+    stable = [r for r in releases if not r.get("prerelease")]
+    pool = stable or releases
+    return max(pool, key=lambda r: version_key(r.get("version")), default=None)
+
+
 def build_catalog(modules: dict[str, dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Derived format catalog + conversion list, from each module's latest stable release
-    (or latest pre-release if it has no stable one)."""
+    """Derived format catalog + conversion list, from each module's highest stable release
+    (or highest pre-release if it has no stable one)."""
     formats: dict[str, dict[str, Any]] = {}
     conversions: list[dict[str, Any]] = []
     for module_id, mod in sorted(modules.items()):
         releases = [r for r in mod.get("releases", []) if isinstance(r.get("manifest"), dict)]
-        latest = next((r for r in releases if not r.get("prerelease")), releases[0] if releases else None)
+        latest = latest_release(releases)
         if latest is None:
             continue
         xfc = latest["manifest"].get("xfc", {})
