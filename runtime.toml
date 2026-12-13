@@ -9,4 +9,4 @@ minor = "3.13"
 
 [stub]                  # Windows launcher (xfc-cli.exe), https://github.com/XFileConverter/xfc-launcher-stub
 repo = "XFileConverter/xfc-launcher-stub"
-version = "0.1.0"
+version = "1.0.0"
